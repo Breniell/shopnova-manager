@@ -36,7 +36,7 @@ function renderAt(hash: string) {
 }
 
 function signIn(role: UserRole) {
-  const currentUser: User = { id: 'u1', prenom: 'Awa', nom: 'Test', role, pin: 'x', hashAlgo: 'pbkdf2' };
+  const currentUser: User = { id: 'u1', prenom: 'Awa', nom: 'Test', role, pin: 'x', hashAlgo: 'pbkdf2', color: '#0d9488' };
   useAuthStore.setState({ isAuthenticated: true, currentUser });
 }
 
