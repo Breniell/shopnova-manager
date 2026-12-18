@@ -17,6 +17,7 @@ import { formatPrice, formatFCFA } from '@/utils/formatters';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ReceiptModal } from '@/components/ui/ReceiptModal';
 import { BarcodeScanner } from '@/components/ui/BarcodeScanner';
+import { findByScannedCode, physicalKeyChar } from '@/lib/barcodeLabels';
 import { CustomerPicker } from '@/components/ui/CustomerPicker';
 import { VariantPicker } from '@/components/ui/VariantPicker';
 import { PriceEditor } from '@/components/ui/PriceEditor';
@@ -86,12 +87,14 @@ const CaissePage: React.FC = () => {
   // ── Physical barcode scanner (USB HID / Bluetooth pistol-type) ─────────────
   const SCAN_SPEED_MS = 50;
   const barcodeBuffer = useRef('');
+  /** La même lecture d'après la position des touches (Windows en AZERTY). */
+  const physicalBuffer = useRef('');
   const barcodeTimeout = useRef<ReturnType<typeof setTimeout>>();
   const lastKeyTime = useRef(0);
   const isScanningRef = useRef(false);
 
-  const handleBarcodeScanned = useCallback((barcode: string) => {
-    const product = products.find(p => p.codeBarre === barcode);
+  const handleBarcodeScanned = useCallback((barcode: string, physicalDigits?: string) => {
+    const product = findByScannedCode(products, barcode, physicalDigits);
     if (product) {
       const inCart = cart.find(c => c.productId === product.id);
       const qtyInCart = inCart ? inCart.quantity : 0;
@@ -134,12 +137,15 @@ const CaissePage: React.FC = () => {
         if (isScanningRef.current && barcodeBuffer.current.length > 3) {
           e.preventDefault();
           const barcode = barcodeBuffer.current;
+          const physicalDigits = physicalBuffer.current;
           barcodeBuffer.current = '';
+          physicalBuffer.current = '';
           isScanningRef.current = false;
           lastKeyTime.current = 0;
-          handleBarcodeScanned(barcode);
+          handleBarcodeScanned(barcode, physicalDigits);
         } else {
           barcodeBuffer.current = '';
+          physicalBuffer.current = '';
           isScanningRef.current = false;
         }
         return;
@@ -150,9 +156,11 @@ const CaissePage: React.FC = () => {
           e.preventDefault();
         }
         barcodeBuffer.current += e.key;
+        physicalBuffer.current += physicalKeyChar(e);
         clearTimeout(barcodeTimeout.current);
         barcodeTimeout.current = setTimeout(() => {
           barcodeBuffer.current = '';
+          physicalBuffer.current = '';
           isScanningRef.current = false;
         }, 200);
       }

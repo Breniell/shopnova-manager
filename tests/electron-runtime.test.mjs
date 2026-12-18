@@ -8,6 +8,7 @@ import {
   createDiagnosticLogger,
   createRendererRecoveryController,
   evaluatePendingUpdate,
+  normalizeLabelJob,
   pendingUpdatePath,
   pickAutoUpdater,
   readPendingUpdate,
@@ -378,4 +379,18 @@ test('recording an attempt creates the directory it needs', () => {
   recordUpdateAttempt({ filePath: file, targetVersion: '1.14.0', currentVersion: '1.13.0' });
   assert.ok(fs.existsSync(file));
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('label jobs carry their page size in microns and reject implausible input', () => {
+  const job = { html: '<p>x</p>', printerName: 'Zebra', widthMm: 38.1, heightMm: 21.2 };
+  assert.deepEqual(normalizeLabelJob(job), {
+    html: '<p>x</p>', printerName: 'Zebra', page: { width: 38100, height: 21200 },
+  });
+  assert.equal(normalizeLabelJob({ ...job, printerName: 42 }).printerName, '');
+  assert.throws(() => normalizeLabelJob(undefined), /Invalid label job/);
+  assert.throws(() => normalizeLabelJob({ ...job, html: '' }), /Invalid label job/);
+  assert.throws(() => normalizeLabelJob({ ...job, html: '<'.repeat(700_000) }), /too large/);
+  for (const widthMm of [0, 5000, NaN, '50']) {
+    assert.throws(() => normalizeLabelJob({ ...job, widthMm }), /page size/);
+  }
 });

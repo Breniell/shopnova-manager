@@ -342,3 +342,24 @@ export function recordUpdateAttempt({ filePath, targetVersion, currentVersion, n
   fs.writeFileSync(filePath, JSON.stringify(marker), { encoding: 'utf8', mode: 0o600 });
   return marker;
 }
+
+/**
+ * Validate a label print job coming from the renderer.
+ *
+ * The page size reaches the printer driver, so only plausible label and sheet
+ * dimensions are accepted. The document travels as a percent-encoded data: URL,
+ * which Chromium refuses beyond 2 MB.
+ */
+export function normalizeLabelJob(job) {
+  const { html, printerName, widthMm, heightMm } = job ?? {};
+  if (typeof html !== 'string' || html.length === 0) throw new Error('Invalid label job');
+  if (encodeURIComponent(html).length > 2_000_000) throw new Error('Label job too large');
+  for (const side of [widthMm, heightMm]) {
+    if (!Number.isFinite(side) || side < 15 || side > 300) throw new Error('Invalid label page size');
+  }
+  return {
+    html,
+    printerName: typeof printerName === 'string' ? printerName.slice(0, 256) : '',
+    page: { width: Math.round(widthMm * 1000), height: Math.round(heightMm * 1000) },
+  };
+}
