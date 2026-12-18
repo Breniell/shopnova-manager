@@ -126,6 +126,8 @@ contextBridge.exposeInMainWorld('legwan', {
     test: (config) => ipcRenderer.invoke('printer:test', config),
     /** Print a receipt HTML document to the thermal printer */
     printReceipt: (job) => ipcRenderer.invoke('printer:print', job),
+    /** Print barcode labels: { html, printerName, widthMm, heightMm } */
+    printLabels: (job) => ipcRenderer.invoke('printer:printLabels', job),
     /** Send a cash-drawer open pulse */
     openDrawer: () => ipcRenderer.invoke('printer:openDrawer'),
   },
