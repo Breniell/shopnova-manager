@@ -26,7 +26,7 @@ import {
   requireEmulatorMode,
 } from './flows-harness';
 
-const GERANT = { prenom: 'Sandrine', nom: 'Etoa', pin: '1234' };
+const GERANT = { prenom: 'Sandrine', nom: 'Etoa', pin: '2580' };
 const GERANT_NAME = `${GERANT.prenom} ${GERANT.nom}`;
 
 const NOIR_12 = 'Perruque Bob — 12 pouces / Noir';

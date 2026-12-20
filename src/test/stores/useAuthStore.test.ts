@@ -182,3 +182,28 @@ describe('useAuthStore - deleteUser', () => {
     expect(useAuthStore.getState().users).toHaveLength(before);
   });
 });
+
+// ─── Comptes : dernier gérant et retrait d'accès ──────────────────────────────
+describe('useAuthStore - access rules', () => {
+  it('refuses to delete or demote the last manager', () => {
+    const { deleteUser, updateUserInfo } = useAuthStore.getState();
+    expect(deleteUser('1')).toBe(false);
+    expect(updateUserInfo('1', { prenom: 'Marie', nom: 'Nguema', role: 'caissier' })).toBe(false);
+    expect(useAuthStore.getState().users.find(u => u.id === '1')?.role).toBe('gérant');
+  });
+
+  it('closes the session of a user deleted from another till', () => {
+    const paul = useAuthStore.getState().users.find(u => u.id === '2')!;
+    useAuthStore.setState({ currentUser: paul, isAuthenticated: true });
+    useAuthStore.getState()._setUsers(useAuthStore.getState().users.filter(u => u.id !== '2'));
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('applies a role change made on another till immediately', () => {
+    const { users } = useAuthStore.getState();
+    useAuthStore.setState({ currentUser: users[0], isAuthenticated: true });
+    useAuthStore.getState()._setUsers(users.map(u => u.id === '1' ? { ...u, role: 'caissier' as const } : u));
+    expect(useAuthStore.getState().currentUser?.role).toBe('caissier');
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+});

@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { recordSecurityEvent } from '@/lib/securityJournal';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { getBoutiqueId } from '@/services/boutiqueService';
 import { fsSaveSettings } from '@/services/firestoreService';
 import { enqueue } from '@/lib/outbox';
@@ -76,7 +78,15 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   _setSettings: (settings) => set({ shop: { ...defaultShopSettings, ...settings } }),
 
   updateShop: (data) => {
-    const updated = { ...get().shop, ...data };
+    const previous = get().shop;
+    const updated = { ...previous, ...data };
+    // Remplacer un code marchand détourne les paiements Mobile Money : qui l'a
+    // fait doit rester connu. Le code lui-même n'est pas recopié au journal.
+    for (const [key, operator] of [['momoMerchantCodeMtn', 'MTN'], ['momoMerchantCodeOrange', 'Orange']] as const) {
+      if ((previous[key] ?? '') !== (updated[key] ?? '')) {
+        recordSecurityEvent('payment_code_changed', useAuthStore.getState().currentUser, { target: operator });
+      }
+    }
     set({ shop: updated });
     fsSaveSettings(getBoutiqueId(), updated).catch((error) => {
       enqueue('settingsSave', updated);
