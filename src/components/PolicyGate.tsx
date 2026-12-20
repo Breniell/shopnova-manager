@@ -10,6 +10,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { CheckCircle2, ScrollText, Shield, ChevronDown, UserPlus, KeyRound, Cloud } from 'lucide-react';
 import { hashPin, generateSalt } from '@/lib/crypto';
+import { isWeakPin } from '@/lib/pinPolicy';
 import { setGeoConsent } from '@/lib/consent';
 import { POLICY_REVISION, isPolicyRecordValid, buildPolicyRecord } from '@/lib/policyAcceptance';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -81,6 +82,8 @@ export const PolicyGate: React.FC<{ children: React.ReactNode }> = ({ children }
   const [phase, setPhase]       = useState<Phase>('policy');
 
   const T = dicts[locale].policy;
+  const T_SETTINGS = dicts[locale].settings;
+  const [pinWeak, setPinWeak] = useState(false);
   const C = dicts[locale].common;
   const L = dicts[locale].login;
 
@@ -199,7 +202,13 @@ export const PolicyGate: React.FC<{ children: React.ReactNode }> = ({ children }
   const handlePinDigit = (digit: string) => {
     if (currentPin.length >= 4 || isCreating) return;
     const next = currentPin + digit;
+    setPinWeak(false);
     if (pinStep === 'enter') {
+      if (next.length === 4 && isWeakPin(next)) {
+        setPinWeak(true);
+        setAdminPin('');
+        return;
+      }
       setAdminPin(next);
       if (next.length === 4) setTimeout(() => setPinStep('confirm'), 200);
     } else {
@@ -311,6 +320,7 @@ export const PolicyGate: React.FC<{ children: React.ReactNode }> = ({ children }
               </p>
               <PinDots length={currentPin.length} error={pinError} />
               {pinError && <p className="text-center text-xs text-destructive mb-2 animate-fade-in">{A.pinMismatch}</p>}
+              {pinWeak && <p role="alert" className="text-center text-xs text-destructive mb-2">{T_SETTINGS.users.pinWeak}</p>}
               {isCreating && <p className="text-center text-xs text-secondary mb-2">{A.creating}</p>}
               <div className="grid grid-cols-3 gap-2 max-w-[240px] mx-auto mt-3">
                 {['1','2','3','4','5','6','7','8','9','','0','←'].map((key, i) => {

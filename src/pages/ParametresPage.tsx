@@ -40,6 +40,9 @@ import { useLicenseGate } from '@/components/LicenseGate';
 import { LicenseActivationForm } from '@/components/LicenseActivationForm';
 import { LocalCloudMigrationAssistant } from '@/components/LocalCloudMigrationAssistant';
 import { SUPPORT_EMAIL } from '@/lib/support';
+import { isWeakPin } from '@/lib/pinPolicy';
+import { recordSecurityEvent } from '@/lib/securityJournal';
+import { SecurityJournalCard } from '@/components/SecurityJournalCard';
 
 const SUPPORT_CONTACT = SUPPORT_EMAIL;
 
@@ -114,6 +117,9 @@ const ParametresPage: React.FC = () => {
     try {
       const report = await resetShopData(resetScope);
       const total = Object.values(report).reduce((sum, count) => sum + count, 0);
+      recordSecurityEvent('shop_reset', useAuthStore.getState().currentUser, {
+        detail: Object.entries(resetScope).filter(([, on]) => on).map(([name]) => name).join(', '),
+      });
       toast.success(t('settings.reset.done').replace('{n}', String(total)));
       setResetOpen(false);
       setResetConfirm('');
@@ -207,6 +213,9 @@ const ParametresPage: React.FC = () => {
     setIsExporting(true);
     try {
       await exportBackup(exportEncrypt ? exportPassword : null);
+      recordSecurityEvent('backup_exported', useAuthStore.getState().currentUser, {
+        detail: exportEncrypt ? 'AES' : '⚠ non chiffrée',
+      });
       setShowExportModal(false);
       setExportPassword('');
       setExportPassword2('');
@@ -264,9 +273,12 @@ const ParametresPage: React.FC = () => {
   const handleRestore = async () => {
     if (!pendingData) return;
     setIsRestoring(true);
+    // Noté avant : la restauration remplace les comptes, dont celui de l'auteur.
+    const actor = useAuthStore.getState().currentUser;
     setRestoreProgress(null);
     try {
       await restoreBackupData(pendingData, (p) => setRestoreProgress({ done: p.done, total: p.total }));
+      recordSecurityEvent('backup_restored', actor);
       setShowImportConfirm(false);
       setPendingData(null);
       setPendingMeta(null);
@@ -363,6 +375,7 @@ const ParametresPage: React.FC = () => {
   const handleAddUser = async () => {
     if (!newUser.prenom || !newUser.nom) { toast.error(`${t('settings.users.prenom')} / ${t('settings.users.nom')}`); return; }
     if (newUser.pin.length !== 4) { toast.error(t('settings.users.pin')); return; }
+    if (isWeakPin(newUser.pin)) { toast.error(t('settings.users.pinWeak')); return; }
     if (newUser.pin !== newUser.confirmPin) { toast.error(t('settings.users.confirmPin')); return; }
     const colors = ['#A93200', '#00D4AA', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
     await addUser({ prenom: newUser.prenom, nom: newUser.nom, role: newUser.role, pin: newUser.pin, color: colors[users.length % colors.length] });
@@ -373,6 +386,7 @@ const ParametresPage: React.FC = () => {
 
   const handleChangePin = async () => {
     if (newPin.length !== 4) { toast.error(t('settings.users.pin')); return; }
+    if (isWeakPin(newPin)) { toast.error(t('settings.users.pinWeak')); return; }
     if (newPin !== confirmPin) { toast.error(t('settings.users.confirmPin')); return; }
     if (showPinModal) {
       await updateUserPin(showPinModal.id, newPin);
@@ -1141,6 +1155,7 @@ const ParametresPage: React.FC = () => {
               </NovaCard>
             ))}
           </div>
+          <SecurityJournalCard />
         </div>
       )}
 
@@ -1227,8 +1242,8 @@ const ParametresPage: React.FC = () => {
               <button
                 onClick={() => {
                   if (!editUserInfo.prenom.trim() || !editUserInfo.nom.trim()) { toast.error(`${t('settings.users.prenom')} / ${t('settings.users.nom')}`); return; }
-                  updateUserInfo(editUser.id, editUserInfo);
-                  toast.success(t('settings.users.updated'));
+                  if (updateUserInfo(editUser.id, editUserInfo)) toast.success(t('settings.users.updated'));
+                  else toast.error(t('settings.users.lastManager'));
                   setEditUser(null);
                 }}
                 className="flex-1 nova-btn-primary py-2.5"
@@ -1260,8 +1275,8 @@ const ParametresPage: React.FC = () => {
               <button onClick={() => setConfirmDeleteUser(null)} className="flex-1 py-2.5 rounded-lg bg-muted text-foreground hover:bg-muted/80 transition-colors">{t('settings.users.cancel')}</button>
               <button
                 onClick={() => {
-                  deleteUser(confirmDeleteUser.id);
-                  toast.success(t('settings.users.deleted'));
+                  if (deleteUser(confirmDeleteUser.id)) toast.success(t('settings.users.deleted'));
+                  else toast.error(t('settings.users.lastManager'));
                   setConfirmDeleteUser(null);
                 }}
                 className="flex-1 py-2.5 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors font-medium"

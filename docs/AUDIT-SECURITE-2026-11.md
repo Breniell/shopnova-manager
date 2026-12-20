@@ -115,6 +115,8 @@ Autres vérifications : `typecheck` OK, `lint` 0 erreur, 750 tests unitaires OK,
 
 ## 4. Risques résiduels — à décider (non corrigés)
 
+Suite en décembre 2026 : [règles ISC2 appliquées à Legwan](REGLES-SECURITE-ISC2.md).
+
 1. **Identité Firebase partagée (moyen, architecture).** En pratique, chaque
    poste ouvre la session du **propriétaire** (UID anonyme). Les rôles
    caissier et gérant ne sont alors appliqués que côté application, par le
