@@ -2,20 +2,16 @@
  * ManagerOverrideModal - autorisation gérant pour vendre sous le prix plancher.
  *
  * Sécurité :
- *   • Le PIN saisi est vérifié par verifyPin(), la même fonction que la
- *     connexion. Elle applique l'algorithme et le sel enregistrés sur le compte.
- *     Ce modal appelait auparavant hashPin(pin) SANS le sel du gérant : depuis
- *     que les PIN sont stockés en PBKDF2 salé (v1.4.2), la comparaison ne
- *     pouvait plus jamais correspondre et l'autorisation était impossible à
- *     obtenir - donc vendre sous le plancher était inaccessible en production.
+ *   • Le PIN saisi est vérifié par authorizePin(), comme à la connexion : même
+ *     algorithme, même sel, même compteur d'essais. Après 5 échecs le compte du
+ *     gérant est bloqué 5 minutes, ici ET à l'écran de connexion.
+ *     Sans ce compteur, un caissier pouvait essayer les 10 000 PIN possibles.
  *   • Le PIN n'est jamais loggué ni stocké en clair
- *   • Le rate-limiting des tentatives est géré par useAuthStore (5 max)
- *     mais n'est PAS branché ici pour Phase 1 - à industrialiser plus tard
- *     (priorité faible : le caissier peut juste refaire le clic, donc l'override
- *     ne devient pas une porte de brute-force pratique en boutique).
+ *   • Chaque autorisation accordée est inscrite au journal de sécurité
  */
 import React, { useState, useEffect, useMemo } from 'react';
-import { useAuthStore, verifyPin } from '@/stores/useAuthStore';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { personName, recordSecurityEvent } from '@/lib/securityJournal';
 import { formatFCFA } from '@/utils/formatters';
 import { X, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,7 +28,7 @@ interface ManagerOverrideModalProps {
 export const ManagerOverrideModal: React.FC<ManagerOverrideModalProps> = ({
   open, context, onAuthorized, onClose,
 }) => {
-  const { users } = useAuthStore();
+  const { users, authorizePin } = useAuthStore();
   const { t } = useTranslation();
 
   const gerants = useMemo(() => users.filter(u => u.role === 'gérant'), [users]);
@@ -68,11 +64,18 @@ export const ManagerOverrideModal: React.FC<ManagerOverrideModalProps> = ({
         toast.error(t('override.gerantNotFound'));
         return;
       }
-      if (!await verifyPin(pin, manager)) {
-        toast.error(t('override.pinIncorrect'));
+      const result = await authorizePin(manager.id, pin);
+      if (!result.success) {
+        toast.error(result.locked
+          ? `${t('login.locked')} - ${t('login.retryIn')} ${Math.ceil((result.remainingSeconds ?? 0) / 60)} min`
+          : t('override.pinIncorrect'));
         setPin('');
         return;
       }
+      recordSecurityEvent('override_granted', useAuthStore.getState().currentUser, {
+        target: context.productName,
+        detail: `${personName(manager)} : ${formatFCFA(context.requestedPrice)}`,
+      });
       onAuthorized({
         userId: manager.id,
         userName: `${manager.prenom} ${manager.nom}`,

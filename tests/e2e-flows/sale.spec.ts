@@ -17,7 +17,7 @@ import {
   requireEmulatorMode,
 } from './flows-harness';
 
-const GERANT = { prenom: 'Amina', nom: 'Fotso', pin: '1234' };
+const GERANT = { prenom: 'Amina', nom: 'Fotso', pin: '2580' };
 const FULL_NAME = `${GERANT.prenom} ${GERANT.nom}`;
 const PRODUCT = { nom: 'Coca-Cola 50cl', achat: '350', vente: '500', stock: '48' };
 

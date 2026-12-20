@@ -32,9 +32,9 @@ import {
   requireEmulatorMode,
 } from './flows-harness';
 
-const GERANT = { prenom: 'Sylvie', nom: 'Ngo', pin: '1234' };
+const GERANT = { prenom: 'Sylvie', nom: 'Ngo', pin: '2580' };
 const GERANT_NAME = `${GERANT.prenom} ${GERANT.nom}`;
-const CAISSIER = { prenom: 'Didier', nom: 'Awono', role: 'caissier' as const, pin: '5678' };
+const CAISSIER = { prenom: 'Didier', nom: 'Awono', role: 'caissier' as const, pin: '4826' };
 const CAISSIER_NAME = `${CAISSIER.prenom} ${CAISSIER.nom}`;
 const CLIENT = {
   prenom: 'Bernard', nom: 'Eto', telephone: '+237 677 11 22 33', plafondCredit: '20000',

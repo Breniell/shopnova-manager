@@ -44,6 +44,7 @@ import type { Expense } from '@/stores/useExpenseStore';
 import type { CashSession, CashOut } from '@/stores/useCashSessionStore';
 import type { InventorySession } from '@/stores/useInventoryStore';
 import type { ClotureCaisse } from '@/stores/useCaisseStore';
+import type { SecurityEvent } from '@/lib/securityJournal';
 
 /**
  * The default Firestore reads try the server first. On disconnected PCs this
@@ -82,6 +83,28 @@ export async function fsGetLoginAttempts(bid: string, userId: string): Promise<L
 export async function fsSetLoginAttempts(bid: string, userId: string, record: LoginAttemptRecord): Promise<void> {
   if (!isFirebaseConfigured) return;
   await setDoc(doc(db, pa(bid)), { [userId]: record }, { merge: true });
+}
+
+// ─── Journal de sécurité (ajout seul, voir firestore.rules) ──────────────────
+
+const securityEventsPath = (bid: string) => `boutiques/${bid}/security_events`;
+
+/** Faux quand il n'y a pas de cloud : l'événement reste alors local. */
+export async function fsSaveSecurityEvent(bid: string, event: SecurityEvent): Promise<boolean> {
+  if (!isFirebaseConfigured) return false;
+  const { id, at, ...data } = event;
+  await setDoc(doc(db, `${securityEventsPath(bid)}/${id}`), { ...data, at: Timestamp.fromDate(new Date(at)) });
+  return true;
+}
+
+export async function fsLoadSecurityEvents(bid: string, max: number): Promise<SecurityEvent[]> {
+  if (!isFirebaseConfigured) return [];
+  const snap = await readDocs(query(collection(db, securityEventsPath(bid)), orderBy('at', 'desc'), limit(max)));
+  return snap.docs.map(d => ({
+    ...(d.data() as Omit<SecurityEvent, 'id' | 'at'>),
+    id: d.id,
+    at: toDate(d.data().at).toISOString(),
+  }));
 }
 
 // ─── Guard ──────────────────────────────────────────────────────────────────

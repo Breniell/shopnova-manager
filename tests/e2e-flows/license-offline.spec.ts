@@ -19,7 +19,7 @@ import {
 } from './flows-harness';
 import { mintLicense } from './test-license';
 
-const GERANT = { prenom: 'Amina', nom: 'Fotso', pin: '1234' };
+const GERANT = { prenom: 'Amina', nom: 'Fotso', pin: '2580' };
 const FULL_NAME = `${GERANT.prenom} ${GERANT.nom}`;
 
 test.beforeEach(async () => {
