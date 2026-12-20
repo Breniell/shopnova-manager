@@ -79,6 +79,9 @@ test('a product can be stocked and then sold through the till', async ({ page })
   }
 
   // ── Sell it ────────────────────────────────────────────────────────────────
+  // The Products page stays on screen while the till loads, and it shows the same
+  // product name: without this wait the click can land on that table instead.
+  await expect(page.getByRole('heading', { name: 'Panier en cours' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(PRODUCT.nom).first()).toBeVisible({ timeout: 30_000 });
   await page.getByText(PRODUCT.nom).first().click();
 
