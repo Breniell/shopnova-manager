@@ -33,7 +33,7 @@ import {
   requireEmulatorMode,
 } from './flows-harness';
 
-const GERANT = { prenom: 'Aïcha', nom: 'Bello', pin: '1234' };
+const GERANT = { prenom: 'Aïcha', nom: 'Bello', pin: '2580' };
 const GERANT_NAME = `${GERANT.prenom} ${GERANT.nom}`;
 const SHOP_NAME = 'Alimentation du Carrefour';
 

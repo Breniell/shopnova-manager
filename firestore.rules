@@ -447,6 +447,39 @@ service cloud.firestore {
       allow delete: if isOwner(boutiqueId);
     }
 
+    // Security journal: who signed in, changed a PIN or a role, approved an
+    // override, restored a backup... Append-only for everyone, owner included:
+    // an audit trail its subject can edit proves nothing. Managers review it.
+    // An identical re-send (lost acknowledgement) is accepted and changes nothing.
+    match /boutiques/{boutiqueId}/security_events/{eventId} {
+      allow read: if isManager(boutiqueId);
+      allow create: if hasBoutiqueAccess(boutiqueId)
+                    // A staff till may report a failed sign-in on any account,
+                    // but every other event only under its own name.
+                    && (actorMatches(boutiqueId, request.resource.data)
+                        || request.resource.data.type in ['login_failed', 'login_locked'])
+                    && request.resource.data.keys().hasAll(['type', 'at', 'userId', 'userName', 'register'])
+                    && request.resource.data.keys().hasOnly([
+                         'type', 'at', 'userId', 'userName', 'register', 'target', 'detail'
+                       ])
+                    && request.resource.data.type is string
+                    && request.resource.data.type.size() <= 40
+                    && request.resource.data.at is timestamp
+                    && request.resource.data.userId is string
+                    && request.resource.data.userId.size() <= 128
+                    && request.resource.data.userName is string
+                    && request.resource.data.userName.size() <= 200
+                    && request.resource.data.register is string
+                    && request.resource.data.register.size() <= 20
+                    && request.resource.data.get('target', '') is string
+                    && request.resource.data.get('target', '').size() <= 200
+                    && request.resource.data.get('detail', '') is string
+                    && request.resource.data.get('detail', '').size() <= 500;
+      allow update: if hasBoutiqueAccess(boutiqueId)
+                    && request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
     // Fresh trusted-time probe used by the offline-capable licence gate. The
     // client may only write the server's own request timestamp to one fixed doc.
     match /boutiques/{boutiqueId}/_clock/{docId} {

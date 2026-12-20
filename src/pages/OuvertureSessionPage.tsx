@@ -175,7 +175,7 @@ const OuvertureSessionPage: React.FC = () => {
           <div className="flex gap-grid mt-5">
             <button
               type="button"
-              onClick={logout}
+              onClick={() => logout()}
               className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-muted text-muted-foreground hover:text-foreground transition-colors text-sm"
             >
               <LogOut className="w-4 h-4" />

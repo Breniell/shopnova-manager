@@ -28,7 +28,7 @@ import {
   requireEmulatorMode,
 } from './flows-harness';
 
-const GERANT = { prenom: 'Pauline', nom: 'Nkodo', pin: '1234' };
+const GERANT = { prenom: 'Pauline', nom: 'Nkodo', pin: '2580' };
 const GERANT_NAME = `${GERANT.prenom} ${GERANT.nom}`;
 /** Nom donné par défaut à une boutique neuve ; sert de phrase de confirmation. */
 const SHOP_NAME = 'Ma Boutique';

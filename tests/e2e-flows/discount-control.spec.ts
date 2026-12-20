@@ -24,9 +24,9 @@ import {
   requireEmulatorMode,
 } from './flows-harness';
 
-const GERANT = { prenom: 'Amina', nom: 'Fotso', pin: '1234' };
+const GERANT = { prenom: 'Amina', nom: 'Fotso', pin: '2580' };
 const GERANT_NAME = `${GERANT.prenom} ${GERANT.nom}`;
-const CAISSIER = { prenom: 'Paul', nom: 'Ndi', role: 'caissier' as const, pin: '5678' };
+const CAISSIER = { prenom: 'Paul', nom: 'Ndi', role: 'caissier' as const, pin: '4826' };
 const CAISSIER_NAME = `${CAISSIER.prenom} ${CAISSIER.nom}`;
 // Fixed price: the gérant has said this one is not open to discussion.
 const PRODUCT = { nom: 'Savon de Marseille', achat: '800', vente: '1200', stock: '20' };

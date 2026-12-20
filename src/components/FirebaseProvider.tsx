@@ -57,6 +57,7 @@ import { hashPin, generateSalt } from '@/lib/crypto';
 import type { User } from '@/stores/useAuthStore';
 import { sendRegistryHeartbeat } from '@/services/registryService';
 import { retryAll } from '@/lib/outbox';
+import { flushSecurityJournal } from '@/lib/securityJournal';
 import { shouldUseOfflineFallback, runBoundedStartup } from '@/lib/offlineStartup';
 import { hydrateLocalSnapshot, installLocalSnapshotPersistence } from '@/lib/localSnapshot';
 import { mergeSyncedSales } from '@/lib/salesSync';
@@ -571,6 +572,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
         // Retry any writes that were rejected before this session started.
         retryAll().catch(() => {});
+        void flushSecurityJournal();
         // Start real-time listeners now that auth is established.
         realtimeUnsubs.forEach(fn => fn());
         realtimeUnsubs = subscribeToRealtime(getBoutiqueId());
@@ -612,6 +614,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return;
       }
       retryAll().catch(() => {});
+      void flushSecurityJournal();
     };
     window.addEventListener('online', handleOnline);
     return () => {

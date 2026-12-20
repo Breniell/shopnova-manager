@@ -95,7 +95,32 @@ const fr = {
       confirmLabel: 'Confirmation',
       noFirebase:   'Firebase non configuré : la récupération cloud est inactive.',
     },
+    journal: {
+      title:   "Journal de sécurité",
+      hint:    "Connexions, comptes et actions sensibles. Ce journal ne peut pas être modifié.",
+      refresh: "Actualiser",
+      empty:   "Aucun événement pour le moment",
+      events: {
+        login: "Connexion",
+        login_failed: "PIN incorrect",
+        login_locked: "Compte bloqué après 5 essais",
+        logout: "Déconnexion",
+        session_expired: "Session fermée pour inactivité",
+        access_revoked: "Accès retiré",
+        user_created: "Compte créé",
+        user_updated: "Compte modifié",
+        user_pin_changed: "PIN changé",
+        user_deleted: "Compte supprimé",
+        override_granted: "Autorisation gérant accordée",
+        payment_code_changed: "Code marchand modifié",
+        backup_exported: "Sauvegarde exportée",
+        backup_restored: "Sauvegarde restaurée",
+        shop_reset: "Données remises à zéro",
+      },
+    },
     users: {
+      pinWeak:      "PIN trop facile à deviner (suite ou chiffres répétés)",
+      lastManager:  "La boutique doit garder au moins un gérant",
       add:          'Ajouter un utilisateur',
       edit:         'Modifier',
       changePin:    'PIN',
@@ -250,6 +275,7 @@ const fr = {
 
   // Common
   common: {
+    sessionEnding: "Inactivité : la session va se fermer dans moins d'une minute",
     loading:       'Chargement…',
     error:         'Erreur',
     retry:         'Réessayer',

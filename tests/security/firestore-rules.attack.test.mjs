@@ -242,3 +242,30 @@ test('control: a full sale batch by a cashier still commits', async () => {
   batch.update(doc(cashier, `boutiques/${SHOP}/products/p1`), { stock: increment(-2) });
   await batch.commit();
 });
+
+// ── Security journal ─────────────────────────────────────────────────────────
+
+const journalEvent = (over = {}) => ({
+  type: 'login', at: Timestamp.fromMillis(1_700_000_000_000),
+  userId: 'e-cash', userName: 'Cashier', register: 'AB12', ...over,
+});
+
+test('the security journal is append-only, even for the owner', async () => {
+  const path = `boutiques/${SHOP}/security_events/ev1`;
+  await setDoc(doc(owner, path), journalEvent({ type: 'user_deleted', target: 'Paul' }));
+  await setDoc(doc(owner, path), journalEvent({ type: 'user_deleted', target: 'Paul' })); // control: re-send
+  await denied(updateDoc(doc(owner, path), { userName: 'Someone else' }), 'owner rewrites journal');
+  await denied(deleteDoc(doc(owner, path)), 'owner deletes journal');
+  await denied(deleteDoc(doc(manager, path)), 'manager deletes journal');
+});
+
+test('a cashier writes the journal under their own name only, and cannot read it', async () => {
+  const path = `boutiques/${SHOP}/security_events`;
+  await setDoc(doc(cashier, `${path}/ev2`), journalEvent()); // control
+  await setDoc(doc(cashier, `${path}/ev3`), journalEvent({ type: 'login_failed', userId: 'e-man' })); // control
+  await denied(setDoc(doc(cashier, `${path}/ev4`), journalEvent({ type: 'user_deleted', userId: 'e-man' })), 'forged author');
+  await denied(getDocs(collection(cashier, path)), 'cashier reads journal');
+  await getDocs(collection(manager, path)); // control
+  await denied(setDoc(doc(outsider, `${path}/ev5`), journalEvent()), 'cross-tenant journal');
+  await denied(setDoc(doc(owner, `${path}/ev6`), journalEvent({ pin: '2580' })), 'unexpected field');
+});

@@ -20,7 +20,7 @@ import {
   requireEmulatorMode,
 } from './flows-harness';
 
-const GERANT = { prenom: 'Thomas', nom: 'Ekani', pin: '1234' };
+const GERANT = { prenom: 'Thomas', nom: 'Ekani', pin: '2580' };
 const GERANT_NAME = `${GERANT.prenom} ${GERANT.nom}`;
 
 /** Valeur brute de startedAt sur le document d'ancre, ou null. */
