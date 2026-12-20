@@ -60,6 +60,9 @@ interface Window {
       list: () => Promise<string[]>;
       test: (config: LegwanPrinterConfig) => Promise<{ ok: boolean; error?: string }>;
       printReceipt: (job: LegwanPrintJob) => Promise<{ ok: boolean; error?: string }>;
+      printLabels: (job: {
+        html: string; printerName: string; widthMm: number; heightMm: number;
+      }) => Promise<{ ok: boolean; error?: string }>;
       openDrawer: () => Promise<void>;
     };
   };

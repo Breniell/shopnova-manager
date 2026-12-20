@@ -71,13 +71,18 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({ open, on
   const willImport = fresh.length + (existingMode === 'update' ? already.length : 0);
 
   /** Crée un produit ordinaire, ou un parent et ses déclinaisons. */
-  const createProduct = (product: ImportedProduct) => {
+  const createProduct = (product: ImportedProduct, takenCodes: Set<string>) => {
+    const newCode = () => {
+      const code = generateInternalBarcode(takenCodes);
+      takenCodes.add(code);
+      return code;
+    };
     const categorie = product.categorie || categories[0] || 'Autre';
     if (product.axes.length === 0) {
       const only = product.variants[0];
       addProduct({
         nom: product.nom, categorie, description: product.description,
-        codeBarre: only.codeBarre || generateInternalBarcode(),
+        codeBarre: only.codeBarre || newCode(),
         prixAchat: only.prixAchat, prixVente: only.prixVente,
         stock: only.stock, seuilAlerte: only.seuilAlerte,
       });
@@ -95,7 +100,7 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({ open, on
       addProduct({
         nom: composeVariantName(product.nom, product.axes, variant.values),
         categorie, description: product.description,
-        codeBarre: variant.codeBarre || generateInternalBarcode(),
+        codeBarre: variant.codeBarre || newCode(),
         prixAchat: variant.prixAchat, prixVente: variant.prixVente,
         stock: variant.stock, seuilAlerte: variant.seuilAlerte,
         parentId: parent.id, variantValues: variant.values,
@@ -125,7 +130,12 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({ open, on
       if (preview.newCategories.length > 0) {
         updateShop({ categories: [...categories, ...preview.newCategories] });
       }
-      for (const product of fresh) createProduct(product);
+      // Codes de la boutique et du fichier : un code généré ne doit en reprendre aucun.
+      const takenCodes = new Set([
+        ...useProductStore.getState().products.map(p => p.codeBarre),
+        ...fresh.flatMap(p => p.variants.map(v => v.codeBarre)),
+      ]);
+      for (const product of fresh) createProduct(product, takenCodes);
       if (existingMode === 'update') {
         for (const product of already) refreshProduct(product.existing!, product);
       }

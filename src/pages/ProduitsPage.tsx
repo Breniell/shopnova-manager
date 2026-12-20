@@ -66,7 +66,8 @@ const ProduitsPage: React.FC = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [showScanner, setShowScanner] = useState(false);
-  const [labelProduct, setLabelProduct] = useState<Product | null>(null);
+  /** Articles à étiqueter, ou null si la fenêtre d'étiquettes est fermée. */
+  const [labelIds, setLabelIds] = useState<string[] | null>(null);
   const [isImageProcessing, setIsImageProcessing] = useState(false);
   const imageFileRef = React.useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -93,6 +94,10 @@ const ProduitsPage: React.FC = () => {
     hasVariants: false, axes: [] as string[], variants: [] as VariantDraft[],
   };
   const [form, setForm] = useState(emptyForm);
+
+  /** Code interne libre : ni dans la boutique, ni dans la saisie en cours. */
+  const newInternalCode = (alsoTaken: Iterable<string> = []) =>
+    generateInternalBarcode(new Set([...products.map(p => p.codeBarre), ...alsoTaken]));
 
   const openAdd = () => {
     setEditingProduct(null);
@@ -233,15 +238,18 @@ const ProduitsPage: React.FC = () => {
       : addProduct(parentFields).id;
 
     const keptIds = new Set<string>();
+    const batchCodes = new Set(form.variants.map(variant => variant.codeBarre.trim()));
     for (const variant of form.variants) {
       const values = Object.fromEntries(axes.map(axis => [axis, variant.values[axis].trim()]));
       const alertThreshold = parseInt(variant.seuilAlerte, 10);
       const floor = variant.prixPlancher ? parseInt(variant.prixPlancher, 10) : undefined;
       const target = variant.prixCible ? parseInt(variant.prixCible, 10) : undefined;
+      const codeBarre = variant.codeBarre.trim() || newInternalCode(batchCodes);
+      batchCodes.add(codeBarre);
       const fields = {
         nom: composeVariantName(form.nom, axes, values),
         categorie: form.categorie,
-        codeBarre: variant.codeBarre.trim() || generateInternalBarcode(),
+        codeBarre,
         prixAchat: parseInt(variant.prixAchat, 10) || 0,
         prixVente: parseInt(variant.prixVente, 10) || 0,
         seuilAlerte: Number.isNaN(alertThreshold) ? 5 : alertThreshold,
@@ -311,7 +319,7 @@ const ProduitsPage: React.FC = () => {
     }
 
     // Auto-generate an internal code (prefix '2') only when left empty
-    const codeBarre = form.codeBarre.trim() || generateInternalBarcode();
+    const codeBarre = form.codeBarre.trim() || newInternalCode();
 
     // Décocher « déclinaisons » sur un produit qui en avait doit les emporter,
     // sinon elles resteraient vendables au scan tout en étant invisibles.
@@ -412,8 +420,14 @@ const ProduitsPage: React.FC = () => {
     <div className="p-4 sm:p-6 lg:p-8 animate-fade-in">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-3">
         <h1 className="text-2xl nova-heading text-foreground">{t('produits.title')}</h1>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-wrap gap-2 shrink-0">
           <ExportMenu reports={[{ label: exportLabels.rProductsTitle, build: () => productsReport(exportLabels, exportProducts) }]} />
+          <button
+            onClick={() => setLabelIds([])}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border bg-muted hover:bg-muted/80 text-foreground transition-colors text-sm font-medium"
+          >
+            <Tag className="w-4 h-4" /> {t('produits.labelsBtn')}
+          </button>
           <button
             onClick={() => setShowImport(true)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border bg-muted hover:bg-muted/80 text-foreground transition-colors text-sm font-medium"
@@ -549,16 +563,16 @@ const ProduitsPage: React.FC = () => {
                         {parent ? '—' : p.seuilAlerte}
                       </td>
                       <td className="p-3 text-right">
-                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          {isInternal && (
-                            <button
-                              onClick={() => setLabelProduct(p)}
-                              title={t('produits.labelPrintBtn')}
-                              className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                            >
-                              <Tag className="w-4 h-4" />
-                            </button>
-                          )}
+                        {/* Toujours visibles : un écran tactile n'a pas de survol. */}
+                        <div className="flex justify-end gap-1 opacity-60 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => setLabelIds(parent ? variantsOf(p).map(v => v.id) : [p.id])}
+                            title={t('produits.labelPrintBtn')}
+                            aria-label={t('produits.labelPrintBtn')}
+                            className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                          >
+                            <Tag className="w-4 h-4" />
+                          </button>
                           {!parent && (
                             <button
                               onClick={() => setCorrectionId(p.id)}
@@ -605,7 +619,7 @@ const ProduitsPage: React.FC = () => {
                           </td>
                           <td className="p-3 money text-right text-muted-foreground hidden md:table-cell">{variant.seuilAlerte}</td>
                           <td className="p-3 text-right">
-                            <div className="flex justify-end gap-1 opacity-0 group-hover/variant:opacity-100 transition-opacity">
+                            <div className="flex justify-end gap-1 opacity-60 group-hover/variant:opacity-100 focus-within:opacity-100 transition-opacity">
                               <button
                                 onClick={() => setCorrectionId(variant.id)}
                                 title={stockCorrectionTitle}
@@ -614,8 +628,9 @@ const ProduitsPage: React.FC = () => {
                                 <SlidersHorizontal className="w-4 h-4" />
                               </button>
                               <button
-                                onClick={() => setLabelProduct(variant)}
+                                onClick={() => setLabelIds([variant.id])}
                                 title={t('produits.labelPrintBtn')}
+                                aria-label={t('produits.labelPrintBtn')}
                                 className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
                               >
                                 <Tag className="w-4 h-4" />
@@ -1008,7 +1023,7 @@ const ProduitsPage: React.FC = () => {
                   {/* Generate internal code - for bulk/loose products without a factory barcode */}
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, codeBarre: generateInternalBarcode() })}
+                    onClick={() => setForm({ ...form, codeBarre: newInternalCode() })}
                     title={t('produits.generateVracHint')}
                     className="px-2 rounded-lg border border-border bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-colors shrink-0 flex items-center gap-1 text-xs whitespace-nowrap"
                   >
@@ -1158,11 +1173,8 @@ const ProduitsPage: React.FC = () => {
         onScan={code => { setForm(f => ({ ...f, codeBarre: code })); }}
       />
 
-      {/* Label print - only shown for internal (prefix '2') products */}
-      <LabelPrint
-        product={labelProduct}
-        onClose={() => setLabelProduct(null)}
-      />
+      {/* Étiquettes code-barres */}
+      {labelIds && <LabelPrint initialIds={labelIds} onClose={() => setLabelIds(null)} />}
 
       {/* Import depuis un tableur */}
       <ProductImportModal open={showImport} onClose={() => setShowImport(false)} />

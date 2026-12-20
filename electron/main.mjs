@@ -13,6 +13,7 @@ import {
   readPendingUpdate,
   recordUpdateAttempt,
   saveAutomaticBackup,
+  normalizeLabelJob,
 } from './runtime-support.mjs';
 
 // Never let an environment variable turn a packaged binary into a localhost-
@@ -590,7 +591,7 @@ ipcMain.handle('printer:test', async (_event, config = {}) => {
     if (!isTrustedIpcSender(_event)) throw new Error('Untrusted IPC sender');
     const paperWidth = config.paperWidth === '58' ? '58' : '80';
     const printerName = typeof config.printerName === 'string' ? config.printerName.slice(0, 256) : '';
-    await printHtml(buildTestPrintHtml(paperWidth), printerName, paperWidth);
+    await printHtml(buildTestPrintHtml(paperWidth), printerName, receiptPage(paperWidth));
     return { ok: true };
   } catch (error) {
     return { ok: false, error: String(error) };
@@ -605,9 +606,23 @@ ipcMain.handle('printer:print', async (_event, job = {}) => {
     }
     const paperWidth = job.paperWidth === '58' ? '58' : '80';
     const printerName = typeof job.printerName === 'string' ? job.printerName.slice(0, 256) : '';
-    await printHtml(job.html, printerName, paperWidth);
+    await printHtml(job.html, printerName, receiptPage(paperWidth));
     return { ok: true };
   } catch (error) {
+    return { ok: false, error: String(error) };
+  }
+});
+
+// Labels need their own page size (an A4 sheet or a single sticker), where a
+// receipt only ever picks between two roll widths.
+ipcMain.handle('printer:printLabels', async (event, job) => {
+  try {
+    if (!isTrustedIpcSender(event)) throw new Error('Untrusted IPC sender');
+    const { html, printerName, page } = normalizeLabelJob(job);
+    await printHtml(html, printerName, page, 120_000);
+    return { ok: true };
+  } catch (error) {
+    console.error('[Legwan] label print failed:', error);
     return { ok: false, error: String(error) };
   }
 });
@@ -639,7 +654,12 @@ function buildTestPrintHtml(paperWidth) {
   </body></html>`;
 }
 
-function printHtml(html, printerName, paperWidth) {
+function receiptPage(paperWidth) {
+  return { width: (paperWidth === '58' ? 58 : 80) * 1000, height: 297 * 1000 };
+}
+
+/** `page` is in microns, as webContents.print() expects. */
+function printHtml(html, printerName, page, timeoutMs = 30_000) {
   if (printInProgress) return Promise.reject(new Error('Another print job is already running'));
   printInProgress = true;
 
@@ -661,7 +681,7 @@ function printHtml(html, printerName, paperWidth) {
     printWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     printWindow.webContents.on('will-navigate', (event) => event.preventDefault());
     let settled = false;
-    const timeout = setTimeout(() => finish(new Error('Print job timed out')), 30_000);
+    const timeout = setTimeout(() => finish(new Error('Print job timed out')), timeoutMs);
 
     const closePrintWindow = () => {
       printInProgress = false;
@@ -678,12 +698,11 @@ function printHtml(html, printerName, paperWidth) {
     };
 
     printWindow.webContents.once('did-finish-load', () => {
-      const width = paperWidth === '58' ? 58 : 80;
       printWindow.webContents.print(
         {
           silent: true,
           deviceName: typeof printerName === 'string' ? printerName : '',
-          pageSize: { width: width * 1000, height: 297 * 1000 },
+          pageSize: page,
           margins: { marginType: 'none' },
           printBackground: false,
         },
